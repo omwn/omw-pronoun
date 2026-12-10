@@ -34,15 +34,46 @@ only and are not in the build.
 collection with OEWN as its English base (configured in `etc/`):
 
 ```
-bash cygnet.sh   # release/omw-pronoun-0.2.1/ -> docs/pronoun-cygnet.db.gz, docs/pronoun-provenance.db.gz
+bash cygnet.sh   # release/omw-pronoun-0.2.1/ -> docs/, release/pronoun-*
 bash run.sh      # serve docs/ locally
 ```
 
-It needs a clone of Cygnet next to this repository. The databases are
-gitignored: attach them to the GitHub release, and the Pages workflow
-(`.github/workflows/pages.yml`) downloads them when it deploys. Each concept has
-a stable link by its synset id, which is what an ILI proposal's `dc:source`
-points to: `https://omwn.org/omw-pronoun/#/search?id=omw-pronoun-1-Pl`.
+It needs a clone of Cygnet next to this repository. The page downloads no
+database: it reads static data that the build precomputes, `docs/data/` (the
+search index, the concepts, the definitions and the relation graph, in packed
+files read in parts) and `docs/summaries/` (one file per lexicon). Both are
+rebuilt whole every time and are gitignored, as are the three files
+`cygnet.sh` writes to `release/`:
+
+| file | contents |
+|---|---|
+| `pronoun-site-data.tar.gz` | `data/` and `summaries/`, for the site |
+| `pronoun-cygnet.db.gz` | the database, for download (the About tab links to it) |
+| `pronoun-provenance.db.gz` | the provenance database, for download |
+
+`cygnet.sh` also copies Cygnet's `index.html` and `relations.json`, and
+`etc/local.json`, into `docs/`; these are committed. Serve `docs/` with
+`run.sh`, not `python3 -m http.server`, which does not answer the page's
+`Range` requests.
+
+To release and deploy:
+
+1. Run `build.py`, then `cygnet.sh`, and check the site with `run.sh`.
+2. Commit `docs/` (the page must be the one its static data was built with)
+   and push.
+3. Make the GitHub release from that commit, and attach
+   `release/omw-pronoun-0.2.1.tar.xz` and the three `release/pronoun-*` files.
+4. Publishing the release starts the Pages workflow
+   (`.github/workflows/pages.yml`), which unpacks that release's
+   `pronoun-site-data.tar.gz` into `docs/` and deploys it. The databases are
+   not put on the site. To deploy again, run the workflow by hand; it takes a
+   release tag and defaults to the latest.
+
+A release without `pronoun-site-data.tar.gz` (v0.2.1 and earlier) is deployed
+with its databases instead, and the page loads them whole, as it used to.
+
+Each concept has a stable link by its synset id, which is what an ILI
+proposal's `dc:source` points to: `https://omwn.org/omw-pronoun/#/search?id=omw-pronoun-1-Pl`.
 The six concepts linked to an existing ILI are merged into the CILI concept, so
 they are reached by searching for the ILI instead (`#/search?q=i81667`).
 

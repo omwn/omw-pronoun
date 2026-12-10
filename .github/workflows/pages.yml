@@ -1,12 +1,19 @@
 name: Deploy to GitHub Pages
 
-# Serves docs/: the Cygnet web UI, with the databases from the latest release
-# (pronoun-cygnet.db.gz, pronoun-provenance.db.gz), and the hierarchy browser.
+# Serves docs/: the Cygnet web UI and the hierarchy browser, with the static
+# data the UI reads (docs/data/, docs/summaries/) unpacked from the
+# pronoun-site-data.tar.gz of the release being deployed.  The databases
+# (pronoun-cygnet.db.gz, pronoun-provenance.db.gz) stay downloads on the release.
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to deploy (default: the latest)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +23,9 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+
+env:
+  SITE_ARCHIVE: pronoun-site-data.tar.gz
 
 jobs:
   deploy:
@@ -30,27 +40,66 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The event's tag on release: published, so that another release
+          # published at the same time is not deployed in its place.
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          # Use the event payload on release: published to avoid a race if
-          # another release publishes concurrently; fall back for workflow_dispatch.
-          TAG="${{ github.event.release.tag_name }}"
           if [[ -z "$TAG" ]]; then
             TAG=$(gh release view --repo ${{ github.repository }} --json tagName --jq .tagName)
           fi
+          echo "Deploying release $TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Cache release databases
-        id: cache-db
-        uses: actions/cache@v4
-        with:
-          path: docs/*.db.gz
-          key: release-db-${{ steps.release.outputs.tag }}
-
-      - name: Download release databases
-        if: steps.cache-db.outputs.cache-hit != 'true'
+      # Not cached: a release's assets can be replaced under the same tag.
+      - name: Download and unpack the static data
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release download "${{ steps.release.outputs.tag }}" --repo ${{ github.repository }} --pattern "*.db.gz" --dir docs/
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          # A release from before the static data has no archive: the page
+          # then loads the whole database, as it did.
+          if gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+               --jq '.assets[].name' | grep -qxF "$SITE_ARCHIVE"; then
+            gh release download "$TAG" --repo ${{ github.repository }} \
+              --pattern "$SITE_ARCHIVE" --dir "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/$SITE_ARCHIVE" -C docs/
+          else
+            echo "::warning::Release $TAG has no $SITE_ARCHIVE; the site will load the whole database"
+          fi
+
+      - name: Download the databases the page still needs
+        # The page loads a database only for what the static data lacks: the
+        # main one without the form list, the definitions and the relation
+        # graph; the provenance one without the sources and ids packs.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          manifest=docs/data/manifest.json
+          has() { [[ -f "$manifest" ]] && jq -e "$1" "$manifest" > /dev/null; }
+          main=$(jq -r '.databases.main.filename // "cygnet.db.gz"' docs/local.json)
+          provenance=$(jq -r '.databases.provenance.filename // "provenance.db.gz"' docs/local.json)
+          needed=()
+          has '.packs and .graph and .forms and .definitions' || needed+=("$main")
+          has '.packs.sources and .packs.ids' || needed+=("$provenance")
+          for file in "${needed[@]}"; do
+            echo "::warning::The static data of $TAG is incomplete; deploying $file"
+            gh release download "$TAG" --repo ${{ github.repository }} \
+              --pattern "$file" --dir docs/
+          done
+          if (( ${#needed[@]} == 0 )); then
+            echo "The static data is complete: no database is deployed"
+          fi
+
+      - name: Check the size of the site
+        # GitHub Pages allows 1 GB.  Stop well short of it.
+        run: |
+          size=$(du -sm docs | cut -f1)
+          echo "The site is ${size} MB in $(find docs -type f | wc -l) files"
+          if (( size > 900 )); then
+            echo "::error::The site is ${size} MB; GitHub Pages allows 1 GB"
+            exit 1
+          fi
 
       - uses: actions/configure-pages@v5
 

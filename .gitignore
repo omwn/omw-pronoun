@@ -2,3 +2,8 @@ __pycache__/
 release/
 build/
 docs/*.db.gz
+
+# The Cygnet site's static data, rebuilt whole by cygnet.sh: it reaches GitHub
+# Pages from the release's pronoun-site-data.tar.gz
+docs/data/
+docs/summaries/
