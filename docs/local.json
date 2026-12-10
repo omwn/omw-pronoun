@@ -6,6 +6,7 @@
 
   "searchLanguage": "en",
   "displayLanguage": "en",
+  "repository": "https://github.com/omwn/omw-pronoun",
 
   "databases": {
     "main": {
