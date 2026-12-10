@@ -7,3 +7,5 @@ docs/*.db.gz
 # Pages from the release's pronoun-site-data.tar.gz
 docs/data/
 docs/summaries/
+# The cleaned WN-LMF downloads, from the same archive
+docs/lmf/

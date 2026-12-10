@@ -41,13 +41,15 @@ bash run.sh      # serve docs/ locally
 It needs a clone of Cygnet next to this repository. The page downloads no
 database: it reads static data that the build precomputes, `docs/data/` (the
 search index, the concepts, the definitions and the relation graph, in packed
-files read in parts) and `docs/summaries/` (one file per lexicon). Both are
-rebuilt whole every time and are gitignored, as are the three files
+files read in parts) and `docs/summaries/` (one file per lexicon). The build
+also writes `docs/lmf/`, the cleaned WN-LMF file of each lexicon, which its
+page offers for download. All three are rebuilt whole every time and are
+gitignored, as are the three files
 `cygnet.sh` writes to `release/`:
 
 | file | contents |
 |---|---|
-| `pronoun-site-data.tar.gz` | `data/` and `summaries/`, for the site |
+| `pronoun-site-data.tar.gz` | `data/`, `summaries/` and `lmf/`, for the site |
 | `pronoun-cygnet.db.gz` | the database, for download (the About tab links to it) |
 | `pronoun-provenance.db.gz` | the provenance database, for download |
 

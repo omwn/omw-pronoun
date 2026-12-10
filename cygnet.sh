@@ -14,8 +14,10 @@
 #                                  the web UI (committed)
 #   docs/data/, docs/summaries/    the static data the page reads, so that it
 #                                  downloads no database (gitignored)
+#   docs/lmf/                      the cleaned WN-LMF file of each lexicon, which
+#                                  its page offers for download (gitignored)
 #   release/pronoun-site-data.tar.gz
-#                                  those two directories, which the Pages
+#                                  those three directories, which the Pages
 #                                  workflow unpacks into docs/
 #   release/pronoun-cygnet.db.gz, release/pronoun-provenance.db.gz
 #                                  the databases, for download only
@@ -60,13 +62,15 @@ find "$RELEASE" -maxdepth 1 -type f -exec cp {} "$RAW_WNS/extras/omw-pronoun/" \
 # --all-languages: keep every language, not only those with another wordnet.
 bash "$CYGNET_DIR/build.sh" --work-dir "$CYGNET_WORK" --build-only --all-languages
 
-echo "Packing the static data"
+echo "Packing the static data and the lexicon downloads"
 FILE_LIST="$(mktemp)"
 trap 'rm -f "$FILE_LIST"' EXIT
 # The data files are those the build's manifest names, so a pack left in the
 # work directory by an earlier build is not shipped.
 python3 "$CYGNET_DIR/scripts/data_files.py" "$CYGNET_WORK/web/data" > "$FILE_LIST"
 echo "summaries" >> "$FILE_LIST"
+# The cleaned WN-LMF archives, which each lexicon's page links as lmf/NAME.
+echo "lmf" >> "$FILE_LIST"
 # Owner 0: the archive is published, and need not name who built it.
 tar -czf "$SITE_ARCHIVE" --owner=0 --group=0 --numeric-owner \
     -C "$CYGNET_WORK/web" -T "$FILE_LIST"
@@ -79,7 +83,7 @@ touch "$PROJECT_DIR/docs/.nojekyll"
 # Replace the static data, never merge: its file names carry the build's
 # version, so old files would pile up.  Unpacking the archive gives docs/
 # exactly what the Pages workflow will serve.
-rm -rf "$PROJECT_DIR/docs/data" "$PROJECT_DIR/docs/summaries"
+rm -rf "$PROJECT_DIR/docs/data" "$PROJECT_DIR/docs/summaries" "$PROJECT_DIR/docs/lmf"
 tar -xzf "$SITE_ARCHIVE" -C "$PROJECT_DIR/docs"
 # The page loads no database when it has the static data.  One left in docs/
 # by an earlier version of this script would be from another build.

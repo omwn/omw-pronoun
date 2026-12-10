@@ -1,7 +1,8 @@
 name: Deploy to GitHub Pages
 
 # Serves docs/: the Cygnet web UI and the hierarchy browser, with the static
-# data the UI reads (docs/data/, docs/summaries/) unpacked from the
+# data the UI reads (docs/data/, docs/summaries/) and the cleaned WN-LMF
+# downloads (docs/lmf/) unpacked from the
 # pronoun-site-data.tar.gz of the release being deployed.  The databases
 # (pronoun-cygnet.db.gz, pronoun-provenance.db.gz) stay downloads on the release.
 
